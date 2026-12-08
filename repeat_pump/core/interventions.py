@@ -54,14 +54,14 @@ def read_indicators(cfg) -> pd.DataFrame:
     return df.rename(columns={col: "subkhg_id"}).assign(subkhg_id=lambda d: d["subkhg_id"].astype(str))
 
 
-def held_per_unit(ctx, units: gpd.GeoDataFrame, drawdown: float) -> dict:
+def held_per_unit(ctx, units: gpd.GeoDataFrame, drawdown) -> dict:
     """Water (m x m of canal rise, before Sy and reach) the kept sekat hold in each unit, on the stage 5 canal network."""
     if not (ctx.has_layer("sekat_proposed") and ctx.has_layer("canal_profiles")):
         return {}
     canals, prof = ctx.read_layer("canals_clean"), ctx.read_layer("canal_profiles")
     net = bo.CanalNet.from_profiles(canals, prof)
     dA, step = ctx.cfg.sekat.dA_m, ctx.cfg.profiles.sample_step_m
-    base = net.z_land - drawdown
+    base = net.z_land - bo.drawdown_nodes(net, canals, drawdown)
     fixed = {}
     if ctx.has_layer("sekat_existing_assessed"):
         ex = ctx.read_layer("sekat_existing_assessed")
@@ -162,6 +162,7 @@ def run(ctx) -> dict | None:
     try:
         ctx.report["budget"] = budget.run(ctx, out)
     except Exception as e:                                # a pricing problem must not stop the report
+        ctx.report["budget"] = None                       # never keep the budget of an earlier run
         ctx.warn(f"Stage 12: budget estimate skipped ({e})")
     counts = {k: int((layer["intervention"] == k).sum()) for k in CLASSES}
     otherwise = {k: int((layer["intervention_otherwise"] == k).sum()) for k in CLASSES if (layer["intervention_otherwise"] == k).any()}

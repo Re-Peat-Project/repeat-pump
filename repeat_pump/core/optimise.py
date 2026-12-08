@@ -93,9 +93,11 @@ def run(ctx):
         ctx.log.info("Stage 11: pumping.sekat_scope is selected, so only the %d planned sekat are candidates", len(cand))
     if len(cand) == 0:
         ctx.warn("Stage 11: there are no proposed sekat to choose from; nothing to optimise")
+        if ctx.has_layer("sekat_optimised"):   # a rerun must not keep the subset of an earlier run
+            ctx.write_layer("sekat_optimised", ctx.read_layer("sekat_optimised").iloc[0:0], "11")
         return "skipped"
     net = bo.CanalNet.from_profiles(canals, prof)
-    base = net.z_land - oc.canal_drawdown_m
+    base = net.z_land - bo.drawdown_nodes(net, canals, oc.canal_drawdown_m)
 
     # candidates: the Stage 7 proposed sekat (existing sekat are always in place and do not count towards n_blocks)
     cand = cand.reset_index(drop=True)

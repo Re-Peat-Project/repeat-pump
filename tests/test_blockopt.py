@@ -173,3 +173,23 @@ def test_owners_name_the_block_that_holds_each_station():
     assert owner[net.node_at("C", 800.0)] == "A" and owner[net.node_at("C", 500.0)] == "B"
     assert owner[net.node_at("C", 0.0)] is None
     assert (wt >= base).all()
+
+
+def test_canal_level_per_class_matches_the_groundwater_model():
+    """drawdown_nodes: a number for every canal, or a level per class (repeat-neraca D24); a block whose crest (dA below the land)
+    lies below the class level raises nothing."""
+    canals, prof = _y_network()
+    canals["canal_class"] = ["Kanal Primer", "Kanal Primer", "Kanal Sekunder"]
+    net = bo.CanalNet.from_profiles(canals, prof)
+    assert np.allclose(bo.drawdown_nodes(net, canals, 1.0), 1.0)
+    d = bo.drawdown_nodes(net, canals, {"primary": 0.8, "secondary": 0.32})
+    assert d[net.node_at("M2", 60.0)] == 0.8 and d[net.node_at("B", 60.0)] == 0.32
+    assert d[net.node_at("M1", 100.0)] == 0.8                        # the junction belongs to the canal that created it (M1)
+    no_class = canals.drop(columns="canal_class")
+    assert np.allclose(bo.drawdown_nodes(net, no_class, {"primary": 0.8, "secondary": 0.32}), 0.8)   # no class: the deepest level
+    base = net.z_land - d
+    b = net.node_at("B", 60.0)                                       # secondary canal at 0.32 m, crest 0.4 m below the land
+    assert (net.levels(base, {b: net.z_land[b] - 0.4}) == base).all()
+    m = net.node_at("M2", 60.0)                                      # primary canal at 0.8 m: the same block raises it by 0.4 m
+    assert net.levels(base, {m: net.z_land[m] - 0.4})[m] > base[m]
+

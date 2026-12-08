@@ -225,7 +225,8 @@ def run(ctx, units: pd.DataFrame) -> dict | None:
     low = ctx.read_layer("sekat_low_benefit") if ctx.has_layer("sekat_low_benefit") else None
     if low is not None and len(low) and "canal_class" not in low and "canal_id" in low and cmap:
         low = low.assign(canal_class=low["canal_id"].map(cmap))
-    allb = pd.concat([x for x in (kept, low) if x is not None and len(x)], ignore_index=True) if (kept is not None or low is not None) else None
+    parts = [x for x in (kept, low) if x is not None and len(x)]
+    allb = pd.concat(parts, ignore_index=True) if parts else None    # a KHG may have no block at all (every proposal outside it)
     held = float(np.nansum(units.loc[units.get("sekat_analysed", False) == True, "held_m3"])) if "held_m3" in units else None   # noqa: E712
     sekat_cost = float(b.loc[b["item"].isin(SEKAT_ITEMS), "cost_idr"].sum(min_count=1) or 0)
     unpriced = sorted(set(b.loc[~b["priced"] & (b["quantity"] > 0), "item"]) - ({"canal_closure_km"} if infill_on(cfg.budget) else set()))

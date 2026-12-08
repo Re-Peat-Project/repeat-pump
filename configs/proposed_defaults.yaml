@@ -33,6 +33,8 @@ sekat:
   target_rise_share: 0.9          # POLICY, chosen from data (docs/reports/sekat_neraca_investigation.md). Past 90 % the water each extra sekat
                                   #   holds drops 2.4-5 times (Sugihan-Lumpur P+S 35,766 -> 14,902 m3, Kampar-Gaung 100,007 -> 22,980 m3);
                                   #   below it an extra sekat still holds about as much as an average one. The kept layout meets 200 m spacing
+  outside_khg: separate           # POLICY. The canal clip margin (run.clip_margin_m, 600 m) lets proposals fall up to 600 m outside the
+                                  #   KHG; they belong to another KHG or to none, so they are set apart, not counted or budgeted (2026-12-02)
   balance_drawdown_m: 1.0         # LOW. Dry-season canal level below the land, only used to rank the sekat. The ranking barely moved
                                   #   between 0.8 and 1.2 m at Sugihan-Lumpur (scripts/sekat_spacing_check.py). Replace with canal level data
 

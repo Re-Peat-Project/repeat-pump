@@ -177,8 +177,12 @@ class SekatCfg(_M):
     edits: Optional[PathCfg] = None        # manual changes to the proposals: points with an action column, add | delete (see core/sekat.py)
     dedup_tol_m: Optional[float] = None    # a proposed sekat within this distance of an existing one, or of one proposed on another canal, is dropped (legacy DEDUP_TOL, 50 m); null = off
     target_rise_share: Optional[float] = None   # balance: keep the fewest proposals that give this share (0-1) of the canal rewetting all of them give; null = keep all
-    balance_drawdown_m: Optional[float] = None  # dry-season canal level below the land used to score the rewetting (needed with target_rise_share or max_blocks)
+    balance_drawdown_m: Optional[float | dict[str, float]] = None  # dry-season canal level below the land used to score the rewetting (needed with target_rise_share or max_blocks); a number, or one per canal class {primary: .., secondary: .., tertiary: ..} (blockopt.drawdown_nodes)
     max_blocks: Optional[int] = None            # budget: at most this many new sekat, the ones that rewet the most canal first; null = no cap
+    outside_khg: Optional[Literal["keep", "separate"]] = None  # proposals outside the KHG (union of all sub-KHGs in inputs.subkhg), which the
+                                                # run.clip_margin_m canal margin allows: separate = moved to layer sekat_outside_khg before ranking,
+                                                # so they are not counted, ranked or budgeted; keep (or null) = left in, flagged outside_khg
+    outside_khg_tol_m: float = 1.0              # a proposal closer than this to the KHG boundary counts as inside (digitising precision)
 
 
 class CriterionCfg(_M):
@@ -251,7 +255,7 @@ class OptimiseCfg(_M):
     algorithms: list[Literal["ga", "sa", "greedy"]] = ["ga", "sa"]
     n_blocks: Optional[int] = None                    # TODO(human): number of new blocks to choose
     max_evaluations: Optional[int] = None             # TODO(human): cap on distinct layouts scored per algorithm
-    canal_drawdown_m: Optional[float] = None          # TODO(human): dry-season canal water level below the surrounding land
+    canal_drawdown_m: Optional[float | dict[str, float]] = None   # TODO(human): dry-season canal water level below the surrounding land; a number or one per canal class
     grid_m: Optional[float] = None                    # TODO(human): grid cell size of the groundwater model (pde objectives)
     dry_days: Optional[int] = None                    # TODO(human): length of the drying spell (pde objectives)
     et_mm_day: Optional[float] = None                 # TODO(human): net evapotranspiration loss without rain, mm/day (pde objectives)

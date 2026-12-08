@@ -169,6 +169,39 @@ def canal_arrays(prof: pd.DataFrame, direction: str, length: float):
     return s, z, i
 
 
+def khg_area(ctx):
+    """The KHG as the union of every sub-KHG of the input layer (not only the selected ones), in the run CRS; None if unreadable."""
+    from .io import read_vector
+    try:
+        sk = read_vector(ctx.cfg, ctx.cfg.inputs.subkhg.path, "subkhg", ctx, ctx.cfg.inputs.subkhg.layer, ctx.cfg.inputs.subkhg.columns)
+    except Exception as e:                                   # noqa: BLE001  the check is a safeguard, never a reason to stop
+        ctx.warn(f"Stage 7: KHG boundary not readable for the outside-KHG check ({e})")
+        return None
+    sk = sk[sk.geometry.notna() & ~sk.geometry.is_empty]
+    if not len(sk):
+        return None
+    if sk.crs is not None and ctx.crs is not None and sk.crs != ctx.crs:
+        sk = sk.to_crs(ctx.crs)
+    return sk.geometry.make_valid().union_all()
+
+
+def split_outside_khg(ctx, rows: list, area) -> tuple[list, list]:
+    """Mark each proposal with outside_khg and outside_khg_m (distance to the KHG, 0 inside). With sekat.outside_khg = separate the
+    ones outside (farther than outside_khg_tol_m) are returned apart; otherwise all stay in."""
+    sk = ctx.cfg.sekat
+    for r in rows:
+        d = float(area.distance(r["geometry"])) if area is not None else 0.0
+        r["outside_khg_m"] = round(d, 1)
+        r["outside_khg"] = bool(d > sk.outside_khg_tol_m)
+    out = [r for r in rows if r["outside_khg"]]
+    if out:
+        ctx.warn(f"Stage 7: {len(out)} proposed sekat lie outside the KHG (up to {max(r['outside_khg_m'] for r in out):.0f} m, on canal "
+                 f"in the clip margin)" + ("; set apart in sekat_outside_khg" if sk.outside_khg == "separate" else "; kept, flagged outside_khg"))
+    if sk.outside_khg == "separate":
+        return [r for r in rows if not r["outside_khg"]], out
+    return rows, []
+
+
 def balance(ctx, pr: gpd.GeoDataFrame, canals: gpd.GeoDataFrame, prof: pd.DataFrame, ex_rows: list):
     """Keep the fewest proposed sekat that give ``sekat.target_rise_share`` of the canal rewetting all of them give.
 
@@ -184,7 +217,7 @@ def balance(ctx, pr: gpd.GeoDataFrame, canals: gpd.GeoDataFrame, prof: pd.DataFr
         raise InputError(f"Stage 7: sekat.target_rise_share must be between 0 and 1, not {sk.target_rise_share}")
     dA, step = sk.dA_m, ctx.cfg.profiles.sample_step_m
     net = bo.CanalNet.from_profiles(canals, prof)
-    base = net.z_land - sk.balance_drawdown_m
+    base = net.z_land - bo.drawdown_nodes(net, canals, sk.balance_drawdown_m)
     fixed: dict = {}
     for r in ex_rows:
         n = net.node_at(r["canal_id"], r["chainage_m"]) if r.get("snapped") else None
@@ -353,6 +386,13 @@ def run(ctx) -> None:
             u["n_proposed"] = sum(1 for r in prop_rows if r["canal_id"] == cid)
     if sk.dedup_tol_m or sk.edits is not None:           # spacing and height of what is left, not of what was first proposed
         respace(prop_rows, {c: [r["dist_down_m"] for r in ex_rows if r["snapped"] and r["canal_id"] == c and "dist_down_m" in r] for c in canal_upd}, canals, dA)
+    prop_rows, outside = split_outside_khg(ctx, prop_rows, khg_area(ctx) if prop_rows else None)
+    if outside:
+        respace(prop_rows, {c: [r["dist_down_m"] for r in ex_rows if r["snapped"] and r["canal_id"] == c and "dist_down_m" in r]
+                            for c in canal_upd}, canals, dA)
+        for cid, u in canal_upd.items():
+            u["n_proposed"] = sum(1 for r in prop_rows if r["canal_id"] == cid)
+            u["n_outside_khg"] = sum(1 for r in outside if r["canal_id"] == cid)
     for cid, u in canal_upd.items():
         for k, v in u.items():
             canals.loc[canals["canal_id"] == cid, k] = v
@@ -366,6 +406,8 @@ def run(ctx) -> None:
     low = None
     if (sk.target_rise_share is not None or sk.max_blocks is not None) and len(pr_gdf):
         pr_gdf, low = balance(ctx, pr_gdf, canals, prof, ex_rows)
+    ctx.write_layer("sekat_outside_khg", gpd.GeoDataFrame(outside, geometry="geometry", crs=ctx.crs) if outside else
+                    gpd.GeoDataFrame({"sekat_pro_id": [], "outside_khg_m": []}, geometry=[], crs=ctx.crs), "7")
     ctx.write_layer("sekat_existing_assessed", ex_gdf, "7")
     if len(pr_gdf) and "manual" in pr_gdf:
         pr_gdf["manual"] = pr_gdf["manual"].fillna(False).astype(bool)
@@ -381,4 +423,5 @@ def run(ctx) -> None:
     ctx.write_layer("canals_clean", canals, "7")
     ctx.set_counts("7", existing=len(ex_rows), unsnapped=len(unsnapped), proposed=len(pr_gdf),
                    **({"head_rule": len(prop_rows), "low_benefit": len(low)} if low is not None else {}),
+                   **({"outside_khg": len(outside)} if outside else {}),
                    **({"edits_added": edit_stats["added"], "edits_deleted": edit_stats["deleted"]} if edit_stats else {}))

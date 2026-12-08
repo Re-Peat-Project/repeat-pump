@@ -24,6 +24,25 @@ from typing import Callable, Optional
 import numpy as np
                                                                                                                                                                                                                                                                                     
 
+# ----------------------------------------------------------------------------- canal level per node
+CLASS_KEYS = {"kanal primer": "primary", "primer": "primary", "primary": "primary", "kanal sekunder": "secondary", "sekunder": "secondary",
+              "secondary": "secondary", "kanal tersier": "tertiary", "tersier": "tertiary", "tertiary": "tertiary"}
+
+
+def drawdown_nodes(net: "CanalNet", canals, value) -> np.ndarray:
+    """Dry-season canal level below the land per node (m). ``value`` is a number (every canal), or a dict per canal class
+    ({primary, secondary, tertiary}; the keys of ``CLASS_KEYS`` are read from ``canals.canal_class``), as the groundwater model's
+    ``--drawdown`` (repeat-neraca D24). A node takes the class of the canal that created it; a class missing from the dict, or a canal
+    without a class, takes ``value["default"]`` when given, else the dict's largest level (the deepest, the conservative case)."""
+    if not isinstance(value, dict):
+        return np.full(net.n, float(value))
+    lev = {CLASS_KEYS.get(str(k).strip().lower(), str(k)): float(v) for k, v in value.items()}
+    fall = lev.get("default", max(v for k, v in lev.items() if k != "default"))
+    cls = dict(zip(canals["canal_id"], canals["canal_class"].astype(str).str.strip().str.lower().map(CLASS_KEYS))) \
+        if "canal_class" in canals else {}
+    return np.array([lev.get(cls.get(c), fall) if isinstance(cls.get(c), str) else fall for c in net.canal], float)
+
+
 # ----------------------------------------------------------------------------- canal network on the Stage 5 stations
 @dataclass
 class CanalNet:
