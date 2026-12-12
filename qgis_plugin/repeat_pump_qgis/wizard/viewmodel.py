@@ -138,7 +138,7 @@ class Field_:
     labels: tuple = ()
 
 
-EMPTY_OK = {"topology.canal_classes"}      # multi fields where "nothing ticked" is a real choice (no filter) and removes the key
+EMPTY_OK = {"topology.canal_classes", "sekat.block_classes"}      # multi fields where "nothing ticked" is a real choice (no filter) and removes the key
 
 FIELDS: dict[str, Field_] = {f.key: f for f in [
     Field_("prioritise.weights_mode", "Weighting method", "enum", "",
@@ -250,6 +250,8 @@ FIELDS: dict[str, Field_] = {f.key: f for f in [
     Field_("sekat.target_rise_share", "Balance: share of the rewetting to keep", "float", "0-1",
            "Keeps the fewest proposed sekat that give this share of the canal rewetting of all of them; the others go to the low-benefit layer. Empty: keep all."),
     Field_("sekat.max_blocks", "Budget: most new sekat", "int", "", "At most this many new sekat, those that rewet the most canal first. Empty: no cap."),
+    Field_("sekat.block_classes", "Canal classes that may get new sekat", "multi", "", "Analysed canals of the other classes stay in the water network but get no new sekat and no backfilling, e.g. untick primary to keep transport canals open. None ticked: every analysed class.", ("primer", "sekunder", "tersier"),
+           ("Primary (primer)", "Secondary (sekunder)", "Tertiary (tersier)")),
     Field_("sekat.balance_drawdown_m", "Dry-season canal level below the land", "float", "m", "Only used to rank the proposed sekat by how much canal they rewet."),
     Field_("sekat.slope_reinforced_pct", "Slope for reinforced blocks", "float", "%", "From this land slope a block is flagged leaky or reinforced instead of standard."),
     Field_("pumping.routing", "How routes are built", "enum", "", "One shared network connects all targets to the sources at the least cost; the other mode routes each target alone (the old method, for comparison).", ("steiner", "per_target"),

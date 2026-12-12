@@ -160,6 +160,25 @@ def apply_sekat_edits(ctx, rows: list[dict], canals: gpd.GeoDataFrame, segs: gpd
     return rows, stats
 
 
+def class_key(value, cfg) -> str:
+    """A canal's class as primary | secondary | tertiary (``topology.canal_class_map`` first, then ``blockopt.CLASS_KEYS``); other values
+    come back lower-cased as they are."""
+    from .blockopt import CLASS_KEYS
+    v = str(value).strip().lower()
+    cmap = {str(k).strip().lower(): str(m).strip().lower() for k, m in (cfg.topology.canal_class_map or {}).items()}
+    v = cmap.get(v, cmap.get(v.removesuffix(".0"), v))
+    return CLASS_KEYS.get(v, v)
+
+
+def block_keys(cfg) -> set | None:
+    """The classes (as ``class_key``) that may get new sekat from ``sekat.block_classes``; None = every class."""
+    bc = getattr(getattr(cfg, "sekat", None), "block_classes", None)
+    if not bc:
+        return None
+    from .blockopt import CLASS_KEYS
+    return {CLASS_KEYS.get(str(c).strip().lower(), str(c).strip().lower()) for c in bc}
+
+
 def canal_arrays(prof: pd.DataFrame, direction: str, length: float):
     """Profile re-expressed as distance from the downstream end."""
     p = prof.sort_values("station_m")
@@ -338,6 +357,9 @@ def run(ctx) -> None:
                  + (f"; {excl} of them lie on canal classes left out by topology.canal_classes" if excl else "") + f": {unsnapped[:10]}")
 
     prop_rows, canal_upd = [], {}
+    keys, n_open = block_keys(cfg), 0
+    if keys is not None and "canal_class" not in canals:
+        raise InputError("Stage 7: sekat.block_classes needs a canal_class column on the canals (inputs.canals.columns.canal_class)")
     for k, (_, c) in enumerate(canals.iterrows()):
         ctx.progress(k / max(len(canals), 1), f"canal {k + 1} of {len(canals)}")
         cid, L, direction = c["canal_id"], c.geometry.length, c["direction"]
@@ -350,6 +372,9 @@ def run(ctx) -> None:
         e_here = [r for r in ex_rows if r["snapped"] and r["canal_id"] == cid]
         ex_pos = [(L - r["chainage_m"]) if direction == "forward" else r["chainage_m"] for r in e_here]
         new = place_sekat(d, z, dA, ex_pos, sk.min_spacing_m, fine, sk.min_new_spacing_m)
+        if keys is not None and class_key(c.get("canal_class", ""), cfg) not in keys:   # sekat.block_classes: stays open
+            new, flag = [], (flag + ";" if flag else "") + "no_block_class"
+            n_open += 1
         canal_upd[cid] = dict(n_req=n_req, n_existing=len(e_here), ipg=(len(e_here) / n_req if n_req > 0 else np.nan), n_proposed=len(new), sekat_flag=flag)
         for r, dpos in zip(e_here, ex_pos):
             r["dist_down_m"] = float(dpos)
@@ -372,6 +397,9 @@ def run(ctx) -> None:
                                   sekat_type="leaky/reinforced" if i_here * 100 >= sk.slope_reinforced_pct else "standard",
                                   geometry=c.geometry.interpolate(ch)))
     n_dedup = 0
+    if keys is not None:
+        ctx.report["sekat_block_classes"] = dict(block_classes=sorted(keys), canals_kept_open=n_open)
+        ctx.log.info("Stage 7: %d canal(s) outside sekat.block_classes %s stay open (no new sekat)", n_open, sorted(keys))
     if sk.dedup_tol_m and prop_rows:
         prop_rows, n_dedup = dedup_proposed(prop_rows, [r["geometry"] for r in ex_rows if r["snapped"]], sk.dedup_tol_m)
         for cid, u in canal_upd.items():

@@ -183,6 +183,10 @@ class SekatCfg(_M):
                                                 # run.clip_margin_m canal margin allows: separate = moved to layer sekat_outside_khg before ranking,
                                                 # so they are not counted, ranked or budgeted; keep (or null) = left in, flagged outside_khg
     outside_khg_tol_m: float = 1.0              # a proposal closer than this to the KHG boundary counts as inside (digitising precision)
+    block_classes: Optional[list[str]] = None   # canal classes that may get NEW sekat (primer | sekunder | tersier, as topology.canal_classes);
+                                                # the other analysed classes stay in the network (flow, outlets, water level) but get no proposal
+                                                # and no canal closure, e.g. [sekunder, tersier] keeps primary (transport) canals open. null = every
+                                                # analysed class (the earlier behaviour). Existing sekat on any class still count
 
 
 class CriterionCfg(_M):

@@ -511,6 +511,9 @@ ID: dict[str, str] = {
     "Budget: most new sekat": "Anggaran: jumlah sekat baru terbanyak",
     "At most this many new sekat, those that rewet the most canal first. Empty: no cap.":
         "Paling banyak sejumlah ini sekat baru, didahulukan yang paling banyak membasahi kanal. Kosong: tanpa batas.",
+    "Canal classes that may get new sekat": "Kelas kanal yang boleh diberi sekat baru",
+    "Analysed canals of the other classes stay in the water network but get no new sekat and no backfilling, e.g. untick primary to keep transport canals open. None ticked: every analysed class.":
+        "Kanal kelas lain yang dianalisis tetap ada di jaringan air, tetapi tidak diberi sekat baru dan tidak ditimbun, misalnya hapus centang primer agar kanal transportasi tetap terbuka. Tanpa centang: semua kelas yang dianalisis.",
     "Include tertiary canals (small; off in the KLH guide)": "Sertakan kanal tersier (kecil; tidak dipakai dalam panduan KLH)",
     "Sub-KHG indicators from the prioritisation (optional, for the interventions)": "Indikator sub-KHG dari prioritisasi (opsional, untuk intervensi)",
     "Interventions per sub-KHG": "Intervensi per sub-KHG",

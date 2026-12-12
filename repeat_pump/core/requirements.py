@@ -116,7 +116,7 @@ OPTIONS_BY_STAGE: dict[int, list[str]] = {
     4: ["segments.max_length_m", "segments.min_length_m"],
     5: ["profiles.bank_offsets_m", "profiles.sample_step_m", "profiles.smoothing_window_m"],
     6: ["prioritise.ring_buffer_m", "prioritise.top_fraction", "prioritise.upstream_method"],
-    7: ["sekat.dA_m", "sekat.slope_reinforced_pct", "sekat.min_new_spacing_m", "sekat.dedup_tol_m", "sekat.target_rise_share", "sekat.max_blocks"],
+    7: ["sekat.dA_m", "sekat.slope_reinforced_pct", "sekat.min_new_spacing_m", "sekat.dedup_tol_m", "sekat.target_rise_share", "sekat.max_blocks", "sekat.block_classes"],
     8: [],
     9: ["pumping.routing", "pumping.allow_gate_addition", "pumping.sekat_scope"],
     10: ["pumping.demand_mode", "pumping.max_units_per_station"],
@@ -131,7 +131,7 @@ OPTIONS_BY_STAGE: dict[int, list[str]] = {
 FINGERPRINT_KEYS: dict[int, list[str]] = {
     1: ["run", "inputs"], 2: ["topology"], 3: ["hydro"], 4: ["segments"], 5: ["profiles"], 6: ["prioritise"], 7: ["sekat"], 8: ["pumping.enabled", "pumping.route_edits"],
     9: ["pumping.uphill_penalty_lambda", "pumping.routing", "pumping.allow_gate_addition", "pumping.sekat_scope"],
-    10: ["pumping", "sekat.dA_m"], 11: ["optimise", "sekat.dA_m"], 12: ["interventions", "budget"],
+    10: ["pumping", "sekat.dA_m"], 11: ["optimise", "sekat.dA_m"], 12: ["interventions", "budget", "sekat.block_classes"],
 }
 SECTIONS = FINGERPRINT_KEYS          # kept for older imports
 

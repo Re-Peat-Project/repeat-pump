@@ -90,6 +90,11 @@ def quantities(units: pd.DataFrame, kept: pd.DataFrame | None, pumps: list, cfg)
     bc = cfg.budget
     rows = []
     tertiary = "tersier" in [str(c).lower() for c in (cfg.topology.canal_classes or ["primer", "sekunder", "tersier"])]
+    from .sekat import block_keys
+    bk = block_keys(cfg)                       # sekat.block_classes: classes left open get no block, estimate or canal closure
+    may = (lambda k: bk is None or k in bk)
+    closure_cols = tuple(c for c, k in (("u_canal_primary", "primary"), ("u_canal_secondary", "secondary")) if may(k)) \
+        + (("u_canal_tertiary",) if tertiary and may("tertiary") else ())
     cover_ha = math.pi * (bc.well_radius_m or 0) ** 2 / 1e4 if bc.well_radius_m else None
     if kept is not None and len(kept) and "subkhg_id" in kept:
         # wooden blocks on a tertiary canal have their own price (the narrow-canal type); on a primary canal the concrete type when
@@ -117,6 +122,8 @@ def quantities(units: pd.DataFrame, kept: pd.DataFrame | None, pumps: list, cfg)
         elif cls in SEKAT_CLASSES and pd.notna(u.get("sekat_tambahan")):
             n = float(u["sekat_tambahan"])
             p_km, s_km = float(u.get("u_canal_primary") or 0), float(u.get("u_canal_secondary") or 0)
+            if not may("primary"):
+                p_km = 0.0                     # primary canals stay open: the whole estimate falls on the other classes
             if concrete_primary(bc) and p_km + s_km > 0:
                 share = p_km / (p_km + s_km)
                 rows += [(uid, cls, "sekat_ipg_estimate", round(n * (1 - share), 1), "KLH IPG estimate x secondary share of primary+secondary canal length"),
@@ -124,7 +131,7 @@ def quantities(units: pd.DataFrame, kept: pd.DataFrame | None, pumps: list, cfg)
             else:
                 rows.append((uid, cls, "sekat_ipg_estimate", n, "KLH IPG estimate (sub-KHG prioritisation)"))
         if cls == "close_canals":
-            dens = sum(float(u.get(c) or 0) for c in ("u_canal_primary", "u_canal_secondary") + (("u_canal_tertiary",) if tertiary else ()))
+            dens = sum(float(u.get(c) or 0) for c in closure_cols)
             km = round(dens * area * peat, 2)
             rows.append((uid, cls, "canal_closure_km", km, "canal density per km2 of peat x peat area"))
             if infill_on(bc):
